@@ -22,12 +22,20 @@ def validate_frequencies(sample_count, rows):
     return weights.astype(np.int64, copy=True)
 
 
-def round_fractional_sums(sums):
-    """Recover whole counts split across float32 rows without quantizing other sums."""
-    nearest = np.rint(sums)
-    # Cap the relative error allowance so large counts retain fractional observations.
-    tolerance = np.minimum(nearest * (np.finfo(np.float32).eps / 2), 1e-4)
-    return np.where(np.abs(sums - nearest) <= tolerance, nearest, sums)
+def grouped_frequencies(groups, weights, size):
+    """Sum split rows once at the input precision so equal counts stay tied."""
+    totals = np.bincount(groups, weights=weights, minlength=size)
+    if weights.dtype == np.float32:
+        return totals.astype(np.float32).astype(np.float64)
+    if weights.dtype == np.float64:
+        # Only repeated groups need compensated summation.
+        sizes = np.bincount(groups, minlength=size)
+        if (sizes > 1).any():
+            ordered = weights[np.argsort(groups)]
+            ends = sizes.cumsum()
+            for i in np.flatnonzero(sizes > 1):
+                totals[i] = math.fsum(ordered[ends[i] - sizes[i]:ends[i]])
+    return totals
 
 
 def weighted_mean_var(values, weights):

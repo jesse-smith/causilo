@@ -335,8 +335,7 @@ The sum of the counts is the number of observations the context represents, so s
 every count changes the effective context size.
 
 Counts must be finite and nonnegative, one per input row, with a positive sum no
-larger than `2**53`. Positive counts must stay positive when converted to float32
-for inference. Causilo 1.0 requires integer values. Zero-count rows
+larger than `2**53`. Causilo 1.0 requires integer values. Zero-count rows
 are skipped when fitting. Both versions store one row per supplied observation
 with a positive count. Results can differ from explicit repetition because of
 floating-point rounding. Saved estimators retain their row counts.

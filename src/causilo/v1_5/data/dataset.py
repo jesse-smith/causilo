@@ -133,7 +133,7 @@ class PreparedDataset:
         layout, columns = feature_layout if feature_layout is not None else (None, None)
         encoder, encoded = FeatureEncoder.fit(table, sample_count=frequencies, layout=layout)
         if columns is None:
-            effective_rows = len(encoded) if frequencies is None else frequencies.sum()
+            effective_rows = len(encoded) if frequencies is None else frequencies.sum(dtype=np.float64)
             columns = CanonicalColumns.fit(encoded, effective_rows=effective_rows)
         training = columns.transform(encoded)
         del encoded

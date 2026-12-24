@@ -24,7 +24,9 @@ def validate_frequencies(sample_count, rows):
         valid = float(weights.max()) <= 2**53 and math.fsum(chain([-2**53], weights)) <= 0
     if not valid:
         raise ValueError("Total sample_count must be positive and at most 2**53")
-    return weights.astype(np.int64 if whole else np.float64, copy=True)
+    # Keep input precision for ties when combining fractional observations.
+    dtype = np.float32 if weights.dtype.itemsize <= 4 else np.float64
+    return weights.astype(np.int64 if whole else dtype, copy=True)
 
 
 def _weighted_moments(column, frequency, correction):

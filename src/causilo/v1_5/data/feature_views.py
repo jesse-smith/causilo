@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...v1_0.data.frequency import round_fractional_sums
+from ...v1_0.data.frequency import grouped_frequencies
 from ...v1_0.data.normalization import Normalizer as RankNormalizer
 from .frequency import validate_frequencies, weighted_outlier_bounds
 from .normalization import _fit_standardization, _standardize, outlier_bounds
@@ -22,10 +22,9 @@ def _distinct_counts(column, weights):
     values = column[finite]
     if weights is None or not len(values):
         return np.unique(values, return_counts=True)
-    order = np.argsort(values)
-    values = values[order]
-    start = np.r_[0, np.flatnonzero(values[:-1] != values[1:]) + 1]
-    return values[start], np.add.reduceat(weights[finite][order], start)
+    values, inverse = np.unique(values, return_inverse=True)
+    counts = grouped_frequencies(inverse, weights[finite], len(values))
+    return values, counts.astype(np.int64) if weights.dtype.kind == "i" else counts
 
 
 def _quartiles(values, cumulative):
@@ -51,8 +50,6 @@ def _fit_robust(table, weights):
     for index, column in enumerate(table.T):
         values, counts = _distinct_counts(column, weights)
         if len(values):
-            if counts.dtype.kind == "f":
-                counts = round_fractional_sums(counts)
             cumulative = counts.cumsum()
             lower, median[index], upper = _quartiles(values, cumulative)
             if upper != lower:
@@ -107,11 +104,14 @@ class _FittedBlock:
         if selected_view == 2:
             return cls(None, None, (), None, None, rank_normalizer, ())
 
+        original_weights = weights
+        if weights is not None and weights.dtype == np.float32:
+            weights = weights.astype(np.float64)
         center, scale, offsets, scaled = _fit_standardization(table, weights)
         bounds = [_fit_bounds(scaled, weights, outputs[0]) if selected_view in (None, 0) else None]
         robust_center = robust_scale = None
         if len(outputs) > 1:
-            robust_center, robust_scale = _fit_robust(scaled, weights)
+            robust_center, robust_scale = _fit_robust(scaled, original_weights)
             bounds.append(_fit_bounds(_robust(scaled, robust_center, robust_scale), weights, outputs[1]))
         return cls(center, scale, offsets, robust_center, robust_scale, rank_normalizer, tuple(bounds))
 

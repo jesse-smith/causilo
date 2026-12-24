@@ -158,12 +158,13 @@ def test_sampled_and_full_contexts_round_trip_together(
 
 
 @pytest.mark.parametrize("limit", [None, 3])
-def test_float32_fifths_keep_constant_features(checkpoint15, limit):
+@pytest.mark.parametrize("copies", [5, 11])
+def test_float32_shares_keep_constant_features(checkpoint15, limit, copies):
     model = CausiloRegressor(
         checkpoint_path=checkpoint15("regression"), device="cpu", n_estimators=1, max_context=limit,
     )
-    model.fit(np.ones((5, 1)), np.ones(5), sample_count=np.full(5, 0.2, dtype=np.float32))
-    assert model._engine.state.dataset.training.shape == (limit or 5, 1)
+    model.fit(np.ones((copies, 1)), np.ones(copies), sample_count=np.full(copies, 1 / copies, dtype=np.float32))
+    assert model._engine.state.dataset.training.shape == (limit or copies, 1)
 
 
 def test_version_1_0_keeps_the_full_context(checkpoint_factory, mixed_data):

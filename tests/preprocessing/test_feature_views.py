@@ -192,13 +192,23 @@ def test_direct_view_fit_rejects_invalid_counts(counts):
         FeatureViews.fit_transform([[0], [1]], counts)
 
 
-def test_split_thirds_preserve_zero_interquartile_range():
-    table = np.array([0., 0., 0., 0., 1.])[:, None]
-    whole, _ = FeatureViews.fit_transform(table)
-    counts = np.array([1] * 4 + [1 / 3] * 3, dtype=np.float32)
-    split, _ = FeatureViews.fit_transform(table[[0, 1, 2, 3, 4, 4, 4]], counts)
+@pytest.mark.parametrize("count", [1, 1024])
+def test_split_thirds_preserve_zero_interquartile_range(count):
+    table = np.array([[0.], [1.]])
+    whole, _ = FeatureViews.fit_transform(table, [3 * count + 1, count])
+    counts = np.array([3 * count + 1] + [count / 3] * 3, dtype=np.float32)
+    split, _ = FeatureViews.fit_transform(table[[0, 1, 1, 1]], counts)
     query = np.array([[0.1], [0.5], [1.]])
     np.testing.assert_allclose(split.transform(query)[1], whole.transform(query)[1], atol=3e-5)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_split_sevenths_preserve_zero_mean_tie(dtype):
+    table = np.array([-1., 0., 1., np.nan])[:, None]
+    rows = [0, 1] + [2] * 7 + [3]
+    counts = np.array([1, 1] + [1 / 7] * 7 + [1], dtype=dtype)
+    processor, _ = FeatureViews.fit_transform(table[rows], counts)
+    assert processor.blocks[0].rank_normalizer.fill[0] == 0
 
 
 def test_exact_halves_preserve_large_count_mean_tie():

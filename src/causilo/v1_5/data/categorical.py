@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OrdinalEncoder
 
-from ...v1_0.data.frequency import round_fractional_sums
+from ...v1_0.data.frequency import grouped_frequencies
 
 _COUNT_FEATURE_THRESHOLD = 50
 
@@ -160,11 +160,8 @@ class CategoricalEncoder:
             if sample_count is None:
                 counts = np.bincount(categories)
             else:
-                counts = np.zeros(n_categories, dtype=sample_count.dtype)
-                np.add.at(counts, categories, sample_count[observed])
+                counts = grouped_frequencies(categories, sample_count[observed], n_categories)
             if count_columns is not None or np.count_nonzero(counts) > _COUNT_FEATURE_THRESHOLD:
-                if counts.dtype.kind == "f":
-                    counts = round_fractional_sums(counts)
                 log_counts[index] = np.log1p(counts)
         encoder = cls(ordinal, log_counts, tuple(numeric_levels))
         return encoder, encoder._append_counts(codes)

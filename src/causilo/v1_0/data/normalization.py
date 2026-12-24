@@ -9,7 +9,7 @@ from sklearn.preprocessing import PowerTransformer, RobustScaler, StandardScaler
 
 from .frequency import (
     frequency_quantile,
-    round_fractional_sums,
+    grouped_frequencies,
     validate_frequencies,
     weighted_mean_var,
     weighted_outlier_bounds,
@@ -124,6 +124,9 @@ class Normalizer:
     @classmethod
     def _fit(cls, table, method, sample_count, *, output=None):
         """Fit with validated positive counts and optionally write the fitted rows."""
+        original_counts = sample_count
+        if sample_count is not None and sample_count.dtype == np.float32:
+            sample_count = sample_count.astype(np.float64)
         missing = np.isnan(table)
         observed = ~missing
         values = np.where(missing, 0, table)
@@ -146,9 +149,7 @@ class Normalizer:
                     table[present, index], return_inverse=True, return_counts=True
                 )
                 if sample_count is not None:
-                    frequencies = np.bincount(inverse, weights=sample_count[present])
-                    if sample_count.dtype.kind == "f":
-                        frequencies = round_fractional_sums(frequencies)
+                    frequencies = grouped_frequencies(inverse, original_counts[present], unique.size)
                 if unique.size:
                     scale = float(np.max(np.abs(unique)))
                     total = frequencies.sum()
