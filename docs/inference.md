@@ -38,8 +38,9 @@ rows. A fixed `random_state` reproduces the draws. Classification
 keeps every observed class, so the cap must be at least the number of classes.
 Many-class ECOC code rows share one sampled context. All predictions reuse
 the rows selected during fit. When `sample_count` is supplied, only positive-count
-rows are eligible and each selected row keeps its original count. The cap
-has no effect on Causilo 1.0.
+rows are eligible and each selected row keeps its original count. Rows are drawn
+individually, so a sample can keep only some of the rows that share an observation.
+The cap has no effect on Causilo 1.0.
 
 ## Input columns
 
@@ -298,8 +299,8 @@ restoration is not supported by this interface.
 
 ## Aggregated observations and repetition counts
 
-Both estimators accept optional `sample_count` in `fit`. Each entry is an
-**integer repetition count**: a row with count 30 represents 30 identical
+Both estimators accept optional `sample_count` in `fit`. Each entry is a
+**repetition count**: a row with count 30 represents 30 identical
 observations with the same features and target. Counts are not loss weights or
 arbitrary importance scores. Omitting them keeps the usual `fit(X, y)` behavior.
 `fit_batched` does not accept counts.
@@ -327,8 +328,13 @@ observations can only be combined when their features **and target** are identic
 the estimator does not automatically group rows. Success proportions alone do
 not recover the individual observations when features vary within a group.
 
-Counts must be finite nonnegative integers, one per input row, with a positive
-sum no larger than `2**53`. Integer-valued floats are accepted. Zero-count rows
+With 1.5, counts can be fractional when several rows share one observation. For
+example, give each of five imputed copies of a row a count of 0.2. The sum of the
+counts is the number of observations the context represents, so scaling every count
+changes the effective context size.
+
+Counts must be finite and nonnegative, one per input row, with a positive sum no
+larger than `2**53`. Causilo 1.0 requires integer values. Zero-count rows
 are skipped when fitting. Both versions store one row per supplied observation
 with a positive count. Results can differ from explicit repetition because of
 floating-point rounding. Saved estimators retain their row counts.

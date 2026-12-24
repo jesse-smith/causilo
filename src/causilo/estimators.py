@@ -232,10 +232,11 @@ class CausiloClassifier(ClassifierMixin, BaseEstimator):
         output codes (ECOC).
         Parameter changes take effect on refit; a failed refit clears old state.
 
-        sample_count optionally gives nonnegative integer repetition counts,
-        one per row. Zero-count rows are ignored. Counts reproduce repeated
-        observations without expanding the table; fractional importance weights
-        are unsupported. Omitting counts preserves the ordinary fit behavior.
+        sample_count optionally gives nonnegative repetition counts, one per
+        row. Zero-count rows are ignored. Counts reproduce repeated observations
+        without expanding the table. Causilo 1.5 also accepts fractional counts
+        for rows that share one observation. Omitting counts preserves the
+        ordinary fit behavior.
         """
         return fit_adapter(self, X, y, "classification", sample_count)
 
@@ -371,8 +372,8 @@ class CausiloRegressor(RegressorMixin, BaseEstimator):
         """Prepare preprocessing and an inference context from X and finite y.
 
         Return self. Feature NaNs are supported; a failed refit clears old state.
-        sample_count optionally gives nonnegative integer repetition counts;
-        zero-count rows are ignored and fractional weights are unsupported.
+        sample_count optionally gives nonnegative repetition counts; zero-count
+        rows are ignored and only Causilo 1.5 accepts fractional counts.
         """
         return fit_adapter(self, X, y, "regression", sample_count)
 
