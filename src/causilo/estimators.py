@@ -234,9 +234,8 @@ class CausiloClassifier(ClassifierMixin, BaseEstimator):
 
         sample_count optionally gives nonnegative repetition counts, one per
         row. Zero-count rows are ignored. Counts reproduce repeated observations
-        without expanding the table. Causilo 1.5 also accepts fractional counts
-        for rows that share one observation. Omitting counts preserves the
-        ordinary fit behavior.
+        without expanding the table. Causilo 1.5 also accepts fractional counts.
+        Omitting counts preserves the ordinary fit behavior.
         """
         return fit_adapter(self, X, y, "classification", sample_count)
 

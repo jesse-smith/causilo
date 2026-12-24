@@ -39,7 +39,8 @@ keeps every observed class, so the cap must be at least the number of classes.
 Many-class ECOC code rows share one sampled context. All predictions reuse
 the rows selected during fit. When `sample_count` is supplied, only positive-count
 rows are eligible and each selected row keeps its original count. Rows are drawn
-individually, so a sample can keep only some of the rows that share an observation.
+uniformly regardless of their counts, so a sample can keep only part of a group of
+related rows.
 The cap has no effect on Causilo 1.0.
 
 ## Input columns
@@ -301,8 +302,8 @@ restoration is not supported by this interface.
 
 Both estimators accept optional `sample_count` in `fit`. Each entry is a
 **repetition count**: a row with count 30 represents 30 identical
-observations with the same features and target. Counts are not loss weights or
-arbitrary importance scores. Omitting them keeps the usual `fit(X, y)` behavior.
+observations with the same features and target. Counts are not loss weights, and
+their scale matters as well as their ratios. Omitting them keeps the usual `fit(X, y)` behavior.
 `fit_batched` does not accept counts.
 
 For binomial data, represent each group by a success row and a failure row:
@@ -328,10 +329,11 @@ observations can only be combined when their features **and target** are identic
 the estimator does not automatically group rows. Success proportions alone do
 not recover the individual observations when features vary within a group.
 
-With 1.5, counts can be fractional when several rows share one observation. For
-example, give each of five imputed copies of a row a count of 0.2. The sum of the
-counts is the number of observations the context represents, so scaling every count
-changes the effective context size.
+With 1.5, counts can be fractional: a row with count 0.5 contributes half as much as
+a row with count 1. For example, give each of five imputed copies of a row a count of
+0.2, or use smaller counts for less relevant rows. The sum of the counts is the number
+of observations the context represents, so scaling every count changes the effective
+context size.
 
 Counts must be finite and nonnegative, one per input row, with a positive sum no
 larger than `2**53`. Causilo 1.0 requires integer values. Zero-count rows

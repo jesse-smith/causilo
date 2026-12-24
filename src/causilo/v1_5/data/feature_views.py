@@ -30,7 +30,7 @@ def _distinct_counts(column, weights):
 def _quartiles(values, cumulative):
     ranks = (cumulative[-1] - 1) * np.array([0.25, 0.5, 0.75])
     if cumulative.dtype.kind == "f":
-        # Several rows can share one observation, so average over its full width.
+        # One unit of count can span several rows, so average over its full width.
         # Whole counts would give the interpolation below.
         start = np.maximum(ranks, 0)[:, None]
         mass = np.diff(np.clip(cumulative, start, ranks[:, None] + 1), prepend=start)
