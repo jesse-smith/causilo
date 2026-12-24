@@ -192,6 +192,35 @@ def test_direct_view_fit_rejects_invalid_counts(counts):
         FeatureViews.fit_transform([[0], [1]], counts)
 
 
+def test_fractional_counts_fit_known_statistics():
+    # Ten rows share each of five observations, and the last two columns are mostly missing.
+    table = np.full((50, 3), np.nan)
+    table[:, 0] = np.arange(50)
+    table[:2, 1] = [1, 3]
+    table[:2, 2] = [5, 5]
+    counts = np.full(50, 0.1)
+    counts[:2] = [0.25, 0.5]
+    processor, views = FeatureViews.fit_transform(table, counts)
+    (block,) = processor.blocks
+    np.testing.assert_allclose(block.rank_normalizer.fill[1:], [7 / 3, 5])
+    np.testing.assert_allclose([view[:2, 2] for view in views], 0, atol=1e-12)
+
+    (block,) = FeatureViews.fit_transform(table[:, :1], np.full(50, 0.1))[0].blocks
+    np.testing.assert_allclose(block.robust_center, 0, atol=1e-12)
+    np.testing.assert_allclose(block.rank_normalizer.upper, 4 * np.sqrt(5 / 4))
+
+
+@pytest.mark.parametrize("copies", [3, 7, 10])
+def test_split_observations_keep_missing_mean_ties(copies):
+    table = np.array([np.nan, .5, 0., .3, .3, np.nan])[:, None]
+    counts = np.array([8, 6, 4, 1, 5, 1])
+    rows = np.repeat(np.arange(len(table)), copies)
+    whole, _ = FeatureViews.fit_transform(table, counts)
+    split, _ = FeatureViews.fit_transform(table[rows], (counts / copies)[rows])
+    for actual, expected in zip(split.transform(table), whole.transform(table), strict=True):
+        np.testing.assert_allclose(actual, expected, atol=2e-6, rtol=2e-6)
+
+
 @pytest.mark.parametrize("count", [1, 2])
 def test_small_ensembles_skip_unused_view_fits(monkeypatch, count):
     rng = np.random.default_rng(67)

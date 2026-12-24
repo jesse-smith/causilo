@@ -1,3 +1,5 @@
+import pickle
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -64,8 +66,12 @@ def test_constant_columns_are_kept_only_for_one_effective_row():
     options = dict(task="regression", n_estimators=1, random_state=42)
     single = PreparedDataset.prepare(table, [0., 1.], sample_count=[0, 1], **options)
     assert single.training.shape == (1, 2)
+    shared = PreparedDataset.prepare(table[[1, 1]], [1., 1.], sample_count=[0.25, 0.5], **options)
+    assert shared.training.shape == (2, 2)
     with pytest.raises(ValueError, match="At least one retained feature"):
         PreparedDataset.prepare(table, [0., 1.], sample_count=[0, 2], **options)
+    with pytest.raises(ValueError, match="At least one retained feature"):
+        PreparedDataset.prepare(table[[1, 1]], [1., 1.], sample_count=[0.5, 1], **options)
 
 
 def test_canonical_ensemble_agrees_across_column_order_and_compact_repetitions():
@@ -230,3 +236,23 @@ def test_trimmed_weighted_queries_and_chunking(checkpoint15, mixed_data, monkeyp
     monkeypatch.setattr(EnsembleRunner, "query_batch_size", lambda *_, **__: 3)
     np.testing.assert_allclose(weighted.predict(query, **settings), expected, rtol=3e-5, atol=3e-5)
     np.testing.assert_allclose(weighted.predict(query, output_type="median"), expected[:, 1], rtol=3e-5, atol=3e-5)
+
+
+@pytest.mark.parametrize(("kind", "cache"), [(CausiloClassifier, True), (CausiloRegressor, False)])
+def test_split_observations_match_whole_rows(checkpoint15, kind, cache):
+    rng = np.random.default_rng(5)
+    table = pd.DataFrame(rng.normal(size=(70, 2)), columns=["a", "b"])
+    table.loc[::7, "b"] = np.nan
+    table["kind"] = [f"level{index % 60}" for index in range(len(table))]
+    y = np.arange(len(table)) % 3
+    copies = rng.integers(1, 5, size=len(table))
+    rows = np.repeat(np.arange(len(table)), copies)
+    task = "classification" if kind is CausiloClassifier else "regression"
+    opt = dict(device="cpu", checkpoint_path=checkpoint15(task), use_kv_cache=cache, n_estimators=8)
+    whole = kind(**opt).fit(table, y)
+    split = kind(**opt).fit(table.iloc[rows], y[rows], sample_count=(1 / copies)[rows])
+    method = "predict_proba" if task == "classification" else "predict"
+    expected = getattr(whole, method)(table[:9])
+    np.testing.assert_allclose(getattr(split, method)(table[:9]), expected, rtol=3e-5, atol=3e-5)
+    restored = pickle.loads(pickle.dumps(split))
+    np.testing.assert_array_equal(getattr(restored, method)(table[:9]), getattr(split, method)(table[:9]))
