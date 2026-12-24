@@ -23,9 +23,11 @@ def validate_frequencies(sample_count, rows):
 
 
 def round_fractional_sums(sums):
-    """Keep 20 significant bits, so equal totals stay tied even when counts were float32."""
-    mantissa, exponent = np.frexp(sums)
-    return np.ldexp(np.round(np.ldexp(mantissa, 20)), exponent - 20)
+    """Recover whole counts split across float32 rows without quantizing other sums."""
+    nearest = np.rint(sums)
+    # Cap the relative error allowance so large counts retain fractional observations.
+    tolerance = np.minimum(nearest * (np.finfo(np.float32).eps / 2), 1e-4)
+    return np.where(np.abs(sums - nearest) <= tolerance, nearest, sums)
 
 
 def weighted_mean_var(values, weights):

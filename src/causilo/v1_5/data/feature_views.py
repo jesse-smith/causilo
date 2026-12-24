@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ...v1_0.data.frequency import round_fractional_sums
 from ...v1_0.data.normalization import Normalizer as RankNormalizer
 from .frequency import validate_frequencies, weighted_outlier_bounds
 from .normalization import _fit_standardization, _standardize, outlier_bounds
@@ -50,6 +51,8 @@ def _fit_robust(table, weights):
     for index, column in enumerate(table.T):
         values, counts = _distinct_counts(column, weights)
         if len(values):
+            if counts.dtype.kind == "f":
+                counts = round_fractional_sums(counts)
             cumulative = counts.cumsum()
             lower, median[index], upper = _quartiles(values, cumulative)
             if upper != lower:

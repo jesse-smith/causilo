@@ -157,6 +157,15 @@ def test_sampled_and_full_contexts_round_trip_together(
             np.testing.assert_allclose(split["sampled"], old["sampled"], rtol=0, atol=1e-4)
 
 
+@pytest.mark.parametrize("limit", [None, 3])
+def test_float32_fifths_keep_constant_features(checkpoint15, limit):
+    model = CausiloRegressor(
+        checkpoint_path=checkpoint15("regression"), device="cpu", n_estimators=1, max_context=limit,
+    )
+    model.fit(np.ones((5, 1)), np.ones(5), sample_count=np.full(5, 0.2, dtype=np.float32))
+    assert model._engine.state.dataset.training.shape == (limit or 5, 1)
+
+
 def test_version_1_0_keeps_the_full_context(checkpoint_factory, mixed_data):
     train, query = mixed_data
     kw = {"checkpoint_path": checkpoint_factory("classification"), "device": "cpu", "n_estimators": 1}

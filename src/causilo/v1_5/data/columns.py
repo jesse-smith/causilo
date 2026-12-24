@@ -21,6 +21,11 @@ def _column_keys(values: np.ndarray) -> np.ndarray:
     return keys
 
 
+def _keep_constants(effective_rows: float) -> bool:
+    # Float32 shares of one observation can sum to just over one in float64.
+    return np.float32(effective_rows) <= 1
+
+
 def _varies(column: np.ndarray) -> bool:
     first = column[0]
     return (~np.isnan(column)).any() if np.isnan(first) else (column != first).any()
@@ -57,18 +62,19 @@ class CanonicalColumns:
         At most one effective observation retains all columns. Column order and
         duplicate groups are invariant to explicit row repetition.
         """
-        if effective_rows <= 1:
+        if _keep_constants(effective_rows):
             retained = list(range(table.shape[1]))
         else:
             retained = [index for index, column in enumerate(table.T) if _varies(column)]
         return cls._from_groups(_ordered_groups(table, retained) if retained else ())
 
     @classmethod
-    def fit_streamed(cls, columns, read_column) -> CanonicalColumns:
+    def fit_streamed(cls, columns, read_column, *, effective_rows: float) -> CanonicalColumns:
         """Find the exact full-context order without materializing the encoded table."""
+        keep_constants = _keep_constants(effective_rows)
         buckets = defaultdict(list)
         for index, column in columns:
-            if _varies(column):
+            if keep_constants or _varies(column):
                 prefix = _column_keys(column[:_PREFIX_ROWS].copy()).tobytes()
                 buckets[prefix].append(index)
 

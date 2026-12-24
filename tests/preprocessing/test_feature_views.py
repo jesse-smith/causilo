@@ -186,10 +186,27 @@ def test_rank_fit_reuses_transformed_training_rows(monkeypatch, retain):
     assert processor.transform(table)[2].tobytes() == expected.tobytes()
 
 
-@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [-0.5, 1], [1, np.nan]])
+@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 0.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
 def test_direct_view_fit_rejects_invalid_counts(counts):
     with pytest.raises(ValueError, match="sample_count"):
         FeatureViews.fit_transform([[0], [1]], counts)
+
+
+def test_split_thirds_preserve_zero_interquartile_range():
+    table = np.array([0., 0., 0., 0., 1.])[:, None]
+    whole, _ = FeatureViews.fit_transform(table)
+    counts = np.array([1] * 4 + [1 / 3] * 3, dtype=np.float32)
+    split, _ = FeatureViews.fit_transform(table[[0, 1, 2, 3, 4, 4, 4]], counts)
+    query = np.array([[0.1], [0.5], [1.]])
+    np.testing.assert_allclose(split.transform(query)[1], whole.transform(query)[1], atol=3e-5)
+
+
+def test_exact_halves_preserve_large_count_mean_tie():
+    table = np.array([0., 0.25, 1., np.nan])[:, None]
+    counts = np.array([3, 1, 1, 1]) * 500001
+    whole, _ = FeatureViews.fit_transform(table, counts)
+    split, _ = FeatureViews.fit_transform(table.repeat(2, axis=0), (counts / 2).repeat(2))
+    np.testing.assert_allclose(split.transform(table)[2], whole.transform(table)[2], atol=3e-5)
 
 
 def test_fractional_counts_fit_known_statistics():
