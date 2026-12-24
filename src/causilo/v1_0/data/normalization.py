@@ -146,13 +146,16 @@ class Normalizer:
                 )
                 if sample_count is not None:
                     frequencies = np.bincount(inverse, weights=sample_count[present])
+                    if sample_count.dtype.kind == "f":
+                        # Rounding error in fractional sums must not move the mean off a tie.
+                        frequencies = frequencies.round(6)
                 if unique.size:
                     scale = float(np.max(np.abs(unique)))
-                    total = int(frequencies.sum())
+                    total = frequencies.sum()
                     if scale:
                         # Vectorized products match the per-element float64
                         # Python arithmetic exactly; only the sum needs fsum.
-                        terms = (unique.astype(np.float64) / scale) * (frequencies.astype(np.int64) / total)
+                        terms = (unique.astype(np.float64) / scale) * (frequencies / total)
                         mean = math.fsum(terms.tolist())
                         fill[index] = np.clip(mean, -1.0, 1.0) * scale
         filled = np.where(missing, fill, table)
@@ -179,7 +182,9 @@ class Normalizer:
             raise ValueError(f"Unknown internal normalization: {method}")
         normalized = scaled if normalizer is None else normalizer.transform(scaled)
         if method == "rank2gaussian":
-            quantile_scale = StandardScaler().fit(normalized, sample_weight=sample_count)
+            with np.errstate(invalid="ignore"):
+                # Fractional counts can round the variance of a constant column below zero.
+                quantile_scale = StandardScaler().fit(normalized, sample_weight=sample_count)
             normalized = quantile_scale.transform(normalized)
         lower, upper = outlier_bounds(normalized, sample_count)
         fitted = cls(

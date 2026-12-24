@@ -46,18 +46,18 @@ def weighted_outlier_bounds(values, weights):
     for index, column in enumerate(values.T):
         observed = ~np.isnan(column)
         column, frequency = column[observed], weights[observed]
-        total = int(frequency.sum())
+        total = frequency.sum()
         if not total:
             continue
         correction = int(total > 1)
         mean = np.average(column, weights=frequency)
-        variance = np.dot(frequency, (column - mean) ** 2) / (total - correction)
+        variance = np.dot(frequency, (column - mean) ** 2) / max(total - correction, 1)
         preliminary = max(math.sqrt(variance), 1e-6)
         central = np.abs(column - mean) <= 4 * preliminary
         selected, frequency = column[central], frequency[central]
-        total = int(frequency.sum())
+        total = frequency.sum()
         center = np.average(selected, weights=frequency) if total else 0.0
-        variance = np.dot(frequency, (selected - center) ** 2) / (total - correction) if total > correction else 1.0
+        variance = np.dot(frequency, (selected - center) ** 2) / max(total - correction, 1) if total > correction else 1.0
         spread = max(math.sqrt(variance), 1e-6)
         lower[index], upper[index] = center - 4 * spread, center + 4 * spread
     return lower, upper

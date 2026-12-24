@@ -1,4 +1,4 @@
-"""Preprocessing helpers for integer row multiplicities."""
+"""Preprocessing helpers for row counts."""
 
 import math
 
@@ -6,23 +6,25 @@ import numpy as np
 
 
 def validate_frequencies(sample_count, rows):
-    """Return owned integer counts; reject importance weights and unsafe totals."""
+    """Return owned counts, stored as integers when all are whole; reject unsafe totals."""
     weights = np.asarray(sample_count)
     if weights.shape != (rows,) or weights.dtype.kind not in "iuf":
-        raise ValueError("sample_count must contain one integer repetition count per training row")
-    if not np.isfinite(weights).all() or (weights < 0).any() or (weights != np.floor(weights)).any():
-        raise ValueError("sample_count must contain finite nonnegative integers")
-    # Float64 preprocessing must be able to represent the total exactly. Check
+        raise ValueError("sample_count must contain one repetition count per training row")
+    if not np.isfinite(weights).all() or (weights < 0).any():
+        raise ValueError("sample_count must contain finite nonnegative numbers")
+    whole = (weights == np.floor(weights)).all()
+    # Float64 preprocessing must be able to represent a whole total exactly. Check
     # before casting so unsigned integers and large floats cannot wrap around.
-    if not 0 < sum(map(int, weights)) <= 2**53:
-        raise ValueError("Total sample_count must be between 1 and 2**53")
-    return weights.astype(np.int64, copy=True)
+    total = sum(map(int, weights)) if whole else weights.sum()
+    if not 0 < total <= 2**53:
+        raise ValueError("Total sample_count must be positive and at most 2**53")
+    return weights.astype(np.int64 if whole else np.float64, copy=True)
 
 
 def _weighted_moments(column, frequency, correction):
-    total = int(frequency.sum())
+    total = frequency.sum()
     center = np.average(column, weights=frequency) if total else 0.0
-    variance = np.dot(frequency, (column - center) ** 2) / (total - correction) if total > correction else 0.0
+    variance = np.dot(frequency, (column - center) ** 2) / max(total - correction, 1)
     return center, max(math.sqrt(variance), 1e-6)
 
 

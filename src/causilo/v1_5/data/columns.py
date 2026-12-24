@@ -51,13 +51,13 @@ class CanonicalColumns:
     ties: tuple[tuple[int, int], ...]
 
     @classmethod
-    def fit(cls, table: np.ndarray, *, effective_rows: int) -> CanonicalColumns:
+    def fit(cls, table: np.ndarray, *, effective_rows: float) -> CanonicalColumns:
         """Select varying columns and order them by the first differing value's bytes.
 
-        A single effective observation retains all columns. Column order and
+        At most one effective observation retains all columns. Column order and
         duplicate groups are invariant to explicit row repetition.
         """
-        if effective_rows == 1:
+        if effective_rows <= 1:
             retained = list(range(table.shape[1]))
         else:
             retained = [index for index, column in enumerate(table.T) if _varies(column)]

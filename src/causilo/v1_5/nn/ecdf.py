@@ -85,6 +85,6 @@ def ecdf_ranks(features: Tensor, context: Tensor | WeightedECDF) -> Tensor:
         padding = boundaries.new_full((*boundaries.shape[:-1], 1), torch.inf)
         counts = torch.searchsorted(boundaries, padding)
         observed = counts != 0
-    ranks = (left.to(dtype=dtype) + right.to(dtype=dtype)) * 0.5 / counts.clamp_min(1)
+    ranks = (left.to(dtype=dtype) + right.to(dtype=dtype)) * 0.5 / counts
     ranks = ranks.masked_fill(~finite | ~observed, float("nan"))
     return ranks.transpose(-2, -1).contiguous()

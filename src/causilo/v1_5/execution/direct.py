@@ -101,9 +101,11 @@ class EnsembleRunner:
         self._prediction_lock = PredictionLock() if prediction_lock is None else prediction_lock
         self._length_gains = {}
         self._stream = None
-        self.weights = (
-            FrequencyWeights.prepare(torch.as_tensor(frequencies, device=device)) if frequencies is not None else None
-        )
+        self.weights = None
+        if frequencies is not None:
+            # MPS does not support float64, and ranks are computed in float32.
+            dtype = torch.float32 if frequencies.dtype.kind == "f" else torch.int64
+            self.weights = FrequencyWeights.prepare(torch.as_tensor(frequencies, dtype=dtype, device=device))
 
     def __getstate__(self):
         """Keep fitted data and shared references, excluding stream-local execution caches."""
