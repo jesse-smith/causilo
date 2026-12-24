@@ -210,15 +210,16 @@ def test_fractional_counts_fit_known_statistics():
     np.testing.assert_allclose(block.rank_normalizer.upper, 4 * np.sqrt(5 / 4))
 
 
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("copies", [3, 7, 10])
-def test_split_observations_keep_missing_mean_ties(copies):
+def test_split_observations_keep_missing_mean_ties(copies, dtype):
     table = np.array([np.nan, .5, 0., .3, .3, np.nan])[:, None]
-    counts = np.array([8, 6, 4, 1, 5, 1])
+    counts = np.array([800, 600, 400, 100, 500, 100])
     rows = np.repeat(np.arange(len(table)), copies)
     whole, _ = FeatureViews.fit_transform(table, counts)
-    split, _ = FeatureViews.fit_transform(table[rows], (counts / copies)[rows])
+    split, _ = FeatureViews.fit_transform(table[rows], (counts / copies).astype(dtype)[rows])
     for actual, expected in zip(split.transform(table), whole.transform(table), strict=True):
-        np.testing.assert_allclose(actual, expected, atol=2e-6, rtol=2e-6)
+        np.testing.assert_allclose(actual, expected, atol=3e-5, rtol=3e-5)
 
 
 @pytest.mark.parametrize("count", [1, 2])

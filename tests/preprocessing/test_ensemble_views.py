@@ -250,7 +250,7 @@ def test_split_observations_match_whole_rows(checkpoint15, kind, cache):
     task = "classification" if kind is CausiloClassifier else "regression"
     opt = dict(device="cpu", checkpoint_path=checkpoint15(task), use_kv_cache=cache, n_estimators=8)
     whole = kind(**opt).fit(table, y)
-    split = kind(**opt).fit(table.iloc[rows], y[rows], sample_count=(1 / copies)[rows])
+    split = kind(**opt).fit(table.iloc[rows], y[rows], sample_count=(1 / copies).astype(np.float32)[rows])
     method = "predict_proba" if task == "classification" else "predict"
     expected = getattr(whole, method)(table[:9])
     np.testing.assert_allclose(getattr(split, method)(table[:9]), expected, rtol=3e-5, atol=3e-5)

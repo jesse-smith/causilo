@@ -22,6 +22,12 @@ def validate_frequencies(sample_count, rows):
     return weights.astype(np.int64, copy=True)
 
 
+def round_fractional_sums(sums):
+    """Keep 20 significant bits, so equal totals stay tied even when counts were float32."""
+    mantissa, exponent = np.frexp(sums)
+    return np.ldexp(np.round(np.ldexp(mantissa, 20)), exponent - 20)
+
+
 def weighted_mean_var(values, weights):
     mean = np.average(values, axis=0, weights=weights)
     variance = np.average((values - mean) ** 2, axis=0, weights=weights)

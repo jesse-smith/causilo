@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OrdinalEncoder
 
+from ...v1_0.data.frequency import round_fractional_sums
+
 _COUNT_FEATURE_THRESHOLD = 50
 
 
@@ -161,8 +163,9 @@ class CategoricalEncoder:
                 counts = np.zeros(n_categories, dtype=sample_count.dtype)
                 np.add.at(counts, categories, sample_count[observed])
             if count_columns is not None or np.count_nonzero(counts) > _COUNT_FEATURE_THRESHOLD:
-                # Rounding error in fractional sums must not split ties between categories.
-                log_counts[index] = np.log1p(counts.round(6))
+                if counts.dtype.kind == "f":
+                    counts = round_fractional_sums(counts)
+                log_counts[index] = np.log1p(counts)
         encoder = cls(ordinal, log_counts, tuple(numeric_levels))
         return encoder, encoder._append_counts(codes)
 

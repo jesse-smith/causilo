@@ -9,6 +9,7 @@ from sklearn.preprocessing import PowerTransformer, RobustScaler, StandardScaler
 
 from .frequency import (
     frequency_quantile,
+    round_fractional_sums,
     validate_frequencies,
     weighted_mean_var,
     weighted_outlier_bounds,
@@ -147,8 +148,7 @@ class Normalizer:
                 if sample_count is not None:
                     frequencies = np.bincount(inverse, weights=sample_count[present])
                     if sample_count.dtype.kind == "f":
-                        # Rounding error in fractional sums must not move the mean off a tie.
-                        frequencies = frequencies.round(6)
+                        frequencies = round_fractional_sums(frequencies)
                 if unique.size:
                     scale = float(np.max(np.abs(unique)))
                     total = frequencies.sum()
