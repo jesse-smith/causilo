@@ -30,10 +30,9 @@ def _distinct_counts(column, weights):
 def _quartiles(values, cumulative):
     ranks = (cumulative[-1] - 1) * np.array([0.25, 0.5, 0.75])
     if cumulative.dtype.kind == "f":
-        # Linear interpolation averages the sorted observations over one unit of
-        # count. Fractions can put several rows in that unit, so weight each by its
-        # share of it. Whole counts would give the interpolation below.
-        # Snap the unit's edges to a value's edge when only rounding error separates them.
+        # Fractions can put several rows in one unit of count, so average over the
+        # whole unit. Whole counts would give the interpolation below. Snap edges
+        # that only rounding error separates, so a neighboring value cannot leak in.
         edges = np.stack([np.maximum(ranks, 0), ranks + 1])[..., None]
         nearest = cumulative[np.abs(cumulative - edges).argmin(axis=-1)][..., None]
         tolerance = min(cumulative[-1] * 2**-22, 0.125)

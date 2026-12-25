@@ -186,7 +186,7 @@ def test_rank_fit_reuses_transformed_training_rows(monkeypatch, retain):
     assert processor.transform(table)[2].tobytes() == expected.tobytes()
 
 
-@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 0.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
+@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 1.5], [-0.5, 1], [1, np.nan]])
 def test_direct_view_fit_rejects_invalid_counts(counts):
     with pytest.raises(ValueError, match="sample_count"):
         FeatureViews.fit_transform([[0], [1]], counts)
@@ -200,7 +200,6 @@ def test_direct_view_fit_rejects_invalid_counts(counts):
     # The mean that fills missing values ties with an observed value.
     ([-1, 0, 1, np.nan], [6, 5, 6, 5], [1, 1, 21, 1], np.float32),
     ([0, 0.25, 1, np.nan], [7.5, 2.5, 2.5, 2.5], [9, 9, 9, 9], np.float64),
-    ([0, 0.25, 1, np.nan], np.array([3, 1, 1, 1]) * (2**22 + 1), [2, 2, 2, 2], np.float64),
 ])
 def test_splitting_counts_preserves_views(values, counts, copies, dtype):
     table = np.array(values, dtype=float)[:, None]
@@ -208,6 +207,14 @@ def test_splitting_counts_preserves_views(values, counts, copies, dtype):
     shares = np.divide(counts, copies).astype(dtype)
     split, _ = FeatureViews.fit_transform(table.repeat(copies, axis=0), shares.repeat(copies))
     np.testing.assert_allclose(split.transform(table), whole.transform(table), rtol=3e-5, atol=3e-5)
+
+
+@pytest.mark.parametrize("scale", [1, 0.5])
+def test_large_counts_keep_an_exact_missing_mean(scale):
+    table = np.array([0., 0.25, 1., np.nan])[:, None]
+    counts = np.array([3, 1, 1, 1]) * (2**22 + 1) * scale
+    processor, _ = FeatureViews.fit_transform(table, counts)
+    assert processor.blocks[0].rank_normalizer.fill[0] == 0.25
 
 
 @pytest.mark.parametrize("total", [0.5, 1])

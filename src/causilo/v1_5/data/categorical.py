@@ -163,9 +163,7 @@ class CategoricalEncoder:
                 counts = np.zeros(n_categories, dtype=sample_count.dtype)
                 np.add.at(counts, categories, sample_count[observed])
             if count_columns is not None or np.count_nonzero(counts) > _COUNT_FEATURE_THRESHOLD:
-                if counts.dtype.kind == "f":
-                    counts = round_counts(counts)
-                log_counts[index] = np.log1p(counts)
+                log_counts[index] = np.log1p(round_counts(counts))
         encoder = cls(ordinal, log_counts, tuple(numeric_levels))
         return encoder, encoder._append_counts(codes)
 

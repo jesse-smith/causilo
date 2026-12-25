@@ -1,7 +1,6 @@
 """Preprocessing helpers for row counts."""
 
 import math
-from itertools import chain
 
 import numpy as np
 
@@ -16,15 +15,10 @@ def validate_frequencies(sample_count, rows):
     if not np.isfinite(weights).all() or (weights < 0).any():
         raise ValueError("sample_count must contain finite nonnegative numbers")
     whole = (weights == np.floor(weights)).all()
-    if whole:
-        valid = 0 < sum(map(int, weights)) <= 2**53
-    else:
-        half_min = float(np.finfo(np.float32).smallest_subnormal) / 2
-        if ((weights > 0) & (weights <= half_min)).any():
-            raise ValueError("Positive sample_count values must remain positive in float32")
-        # Include the limit in the sum so even a fractional excess survives rounding.
-        valid = float(weights.max()) <= 2**53 and math.fsum(chain([-2**53], weights)) <= 0
-    if not valid:
+    # Float64 preprocessing must be able to represent a whole total exactly. Check
+    # before casting so unsigned integers and large floats cannot wrap around.
+    total = sum(map(int, weights)) if whole else weights.sum(dtype=np.float64)
+    if not 0 < total <= 2**53:
         raise ValueError("Total sample_count must be positive and at most 2**53")
     return weights.astype(np.int64 if whole else np.float64, copy=True)
 

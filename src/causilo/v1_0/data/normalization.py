@@ -146,9 +146,7 @@ class Normalizer:
                     table[present, index], return_inverse=True, return_counts=True
                 )
                 if sample_count is not None:
-                    frequencies = np.bincount(inverse, weights=sample_count[present])
-                    if sample_count.dtype.kind == "f":
-                        frequencies = round_counts(frequencies)
+                    frequencies = round_counts(np.bincount(inverse, weights=sample_count[present]))
                 if unique.size:
                     scale = float(np.max(np.abs(unique)))
                     total = frequencies.sum()
