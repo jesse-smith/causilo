@@ -328,7 +328,7 @@ the estimator does not automatically group rows. Success proportions alone do
 not recover the individual observations when features vary within a group.
 
 With 1.5, counts can be fractional: a row with count 0.5 represents half an
-observation. For example, give each of five imputed copies of a row a count of 0.2.
+observation. For example, give each of five listings of the same house a count of 0.2.
 The sum of the counts is the number of observations the context represents, so scaling
 every count changes the effective context size.
 
