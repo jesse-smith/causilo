@@ -186,7 +186,7 @@ def test_rank_fit_reuses_transformed_training_rows(monkeypatch, retain):
     assert processor.transform(table)[2].tobytes() == expected.tobytes()
 
 
-@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 1.5], [-0.5, 1], [1, np.nan]])
+@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 1.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
 def test_direct_view_fit_rejects_invalid_counts(counts):
     with pytest.raises(ValueError, match="sample_count"):
         FeatureViews.fit_transform([[0], [1]], counts)

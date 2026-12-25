@@ -20,6 +20,8 @@ def validate_frequencies(sample_count, rows):
     total = sum(map(int, weights)) if whole else weights.sum(dtype=np.float64)
     if not 0 < total <= 2**53:
         raise ValueError("Total sample_count must be positive and at most 2**53")
+    if (weights.astype(np.float32) == 0)[weights > 0].any():
+        raise ValueError("Positive sample_count values must not round to zero in float32")
     return weights.astype(np.int64 if whole else np.float64, copy=True)
 
 
