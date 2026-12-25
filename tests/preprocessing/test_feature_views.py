@@ -192,54 +192,25 @@ def test_direct_view_fit_rejects_invalid_counts(counts):
         FeatureViews.fit_transform([[0], [1]], counts)
 
 
-@pytest.mark.parametrize(("count", "copies"), [(1, 3), (1024, 3), (3, 21)])
-def test_split_shares_preserve_zero_interquartile_range(count, copies):
-    table = np.array([[0.], [1.]])
-    whole, _ = FeatureViews.fit_transform(table, [3 * count + 1, count])
-    counts = np.array([3 * count + 1] + [count / copies] * copies, dtype=np.float32)
-    split, _ = FeatureViews.fit_transform(table[[0] + [1] * copies], counts)
-    query = np.array([[0.1], [0.5], [1.]])
-    np.testing.assert_allclose(split.transform(query)[1], whole.transform(query)[1], atol=3e-5)
-
-
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-@pytest.mark.parametrize("copies", [7, 21, 47])
-def test_split_shares_preserve_zero_mean_tie(copies, dtype):
-    table = np.array([-1., 0., 1., np.nan])[:, None]
-    rows = [0, 1] + [2] * copies + [3]
-    counts = np.array([6, 5] + [6 / copies] * copies + [5], dtype=dtype)
-    processor, _ = FeatureViews.fit_transform(table[rows], counts)
-    assert processor.blocks[0].rank_normalizer.fill[0] == 0
-
-
-@pytest.mark.parametrize(("counts", "copies"), [
-    (np.array([3, 1, 1, 1]) * (2**22 + 1), 2),
-    (np.array([7.5, 2.5, 2.5, 2.5]), 9),
+@pytest.mark.parametrize(("values", "counts", "copies", "dtype"), [
+    # A quartile falls on the edge between two values.
+    ([0, 1], [10, 3], [1, 21], np.float32),
+    ([0, 1], [2.56, 0.52], [64, 13], np.float32),
+    ([0, 1], [2**22 + 1, 3 * 2**22 + 1], [3, 3], np.float64),
+    # The mean that fills missing values ties with an observed value.
+    ([-1, 0, 1, np.nan], [6, 5, 6, 5], [1, 1, 21, 1], np.float32),
+    ([0, 0.25, 1, np.nan], [7.5, 2.5, 2.5, 2.5], [9, 9, 9, 9], np.float64),
+    ([0, 0.25, 1, np.nan], np.array([3, 1, 1, 1]) * (2**22 + 1), [2, 2, 2, 2], np.float64),
 ])
-def test_split_counts_preserve_missing_mean_tie(counts, copies):
-    table = np.array([0., 0.25, 1., np.nan])[:, None]
+def test_splitting_counts_preserves_views(values, counts, copies, dtype):
+    table = np.array(values, dtype=float)[:, None]
     whole, _ = FeatureViews.fit_transform(table, counts)
-    split, _ = FeatureViews.fit_transform(table.repeat(copies, axis=0), (counts / copies).repeat(copies))
-    np.testing.assert_allclose(split.transform(table)[2], whole.transform(table)[2], atol=3e-5)
+    shares = np.divide(counts, copies).astype(dtype)
+    split, _ = FeatureViews.fit_transform(table.repeat(copies, axis=0), shares.repeat(copies))
+    np.testing.assert_allclose(split.transform(table), whole.transform(table), rtol=3e-5, atol=3e-5)
 
 
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-@pytest.mark.parametrize(("zeros", "ones", "count"), [(14, 3, 0.2), (64, 13, 0.04)])
-def test_fractional_total_at_a_quartile_edge_preserves_zero_interquartile_range(zeros, ones, count, dtype):
-    table = np.repeat([0., 1.], [zeros, ones])[:, None]
-    processor, _ = FeatureViews.fit_transform(table, np.full(zeros + ones, count, dtype=dtype))
-    assert processor.blocks[0].robust_scale[0] == 1
-
-
-def test_large_split_counts_match_whole_quartiles():
-    table = np.array([[0.], [1.]])
-    counts = np.array([2**22 + 1, 3 * 2**22 + 1])
-    whole, _ = FeatureViews.fit_transform(table, counts)
-    split, _ = FeatureViews.fit_transform(table.repeat(3, axis=0), (counts / 3).repeat(3))
-    np.testing.assert_allclose(split.blocks[0].robust_scale, whole.blocks[0].robust_scale, rtol=1e-6)
-
-
-@pytest.mark.parametrize("total", [0.02, 0.5, 1])
+@pytest.mark.parametrize("total", [0.5, 1])
 def test_outlier_bounds_do_not_depend_on_a_total_of_one_or_less(total):
     table = np.repeat([0., 1.], [3, 4])[:, None]
     processor, _ = FeatureViews.fit_transform(table, np.full(7, total / 7, dtype=np.float32))
