@@ -28,7 +28,17 @@ def _distinct_counts(column, weights):
 
 
 def _quartiles(values, cumulative):
-    ranks = (int(cumulative[-1]) - 1) * np.array([0.25, 0.5, 0.75])
+    ranks = (cumulative[-1] - 1) * np.array([0.25, 0.5, 0.75])
+    if cumulative.dtype.kind == "f":
+        # Fractions can put several rows in one unit of count, so average over the
+        # whole unit. Whole counts would give the interpolation below. Snap edges
+        # that only rounding error separates, so a neighboring value cannot leak in.
+        edges = np.stack([np.maximum(ranks, 0), ranks + 1])[..., None]
+        nearest = cumulative[np.abs(cumulative - edges).argmin(axis=-1)][..., None]
+        tolerance = min(cumulative[-1] * 2**-22, 0.125)
+        start, stop = np.where(np.abs(nearest - edges) <= tolerance, nearest, edges)
+        mass = np.diff(np.clip(cumulative, start, stop), prepend=start)
+        return mass @ values / mass.sum(axis=1)
     lower_rank = ranks.astype(np.int64)
     upper_rank = np.minimum(lower_rank + 1, cumulative[-1] - 1)
     lower = values[np.searchsorted(cumulative, lower_rank, side="right")]

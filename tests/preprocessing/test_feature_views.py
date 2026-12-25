@@ -186,10 +186,62 @@ def test_rank_fit_reuses_transformed_training_rows(monkeypatch, retain):
     assert processor.transform(table)[2].tobytes() == expected.tobytes()
 
 
-@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [0.5, 1], [1, np.nan]])
+@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 0.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
 def test_direct_view_fit_rejects_invalid_counts(counts):
     with pytest.raises(ValueError, match="sample_count"):
         FeatureViews.fit_transform([[0], [1]], counts)
+
+
+@pytest.mark.parametrize(("values", "counts", "copies", "dtype"), [
+    # A quartile falls on the edge between two values.
+    ([0, 1], [10, 3], [1, 21], np.float32),
+    ([0, 1], [2.56, 0.52], [64, 13], np.float32),
+    ([0, 1], [2**22 + 1, 3 * 2**22 + 1], [3, 3], np.float64),
+    # The mean that fills missing values ties with an observed value.
+    ([-1, 0, 1, np.nan], [6, 5, 6, 5], [1, 1, 21, 1], np.float32),
+    ([0, 0.25, 1, np.nan], [7.5, 2.5, 2.5, 2.5], [9, 9, 9, 9], np.float64),
+])
+def test_splitting_counts_preserves_views(values, counts, copies, dtype):
+    table = np.array(values, dtype=float)[:, None]
+    whole, _ = FeatureViews.fit_transform(table, counts)
+    shares = np.divide(counts, copies).astype(dtype)
+    split, _ = FeatureViews.fit_transform(table.repeat(copies, axis=0), shares.repeat(copies))
+    np.testing.assert_allclose(split.transform(table), whole.transform(table), rtol=3e-5, atol=3e-5)
+
+
+@pytest.mark.parametrize("scale", [1, 0.5])
+def test_large_counts_keep_an_exact_missing_mean(scale):
+    table = np.array([0., 0.25, 1., np.nan])[:, None]
+    counts = np.array([3, 1, 1, 1]) * (2**22 + 1) * scale
+    processor, _ = FeatureViews.fit_transform(table, counts)
+    assert processor.blocks[0].rank_normalizer.fill[0] == 0.25
+
+
+@pytest.mark.parametrize("total", [0.02, 0.5, 1])
+def test_outlier_bounds_do_not_depend_on_a_total_of_one_or_less(total):
+    table = np.repeat([0., 1.], [3, 4])[:, None]
+    processor, _ = FeatureViews.fit_transform(table, np.full(7, total / 7, dtype=np.float32))
+    (block,) = processor.blocks
+    np.testing.assert_allclose(block.bounds[0][1], 4, rtol=1e-5)
+    np.testing.assert_allclose(block.rank_normalizer.upper, 4, rtol=1e-5)
+
+
+def test_fractional_counts_fit_known_statistics():
+    # The counts sum to about five, and the last two columns are mostly missing.
+    table = np.full((50, 3), np.nan)
+    table[:, 0] = np.arange(50)
+    table[:2, 1] = [1, 3]
+    table[:2, 2] = [5, 5]
+    counts = np.full(50, 0.1)
+    counts[:2] = [0.25, 0.5]
+    processor, views = FeatureViews.fit_transform(table, counts)
+    (block,) = processor.blocks
+    np.testing.assert_allclose(block.rank_normalizer.fill[1:], [7 / 3, 5])
+    np.testing.assert_allclose([view[:2, 2] for view in views], 0, atol=1e-12)
+
+    (block,) = FeatureViews.fit_transform(table[:, :1], np.full(50, 0.1))[0].blocks
+    np.testing.assert_allclose(block.robust_center, 0, atol=1e-12)
+    np.testing.assert_allclose(block.rank_normalizer.upper, 4 * np.sqrt(5 / 4))
 
 
 @pytest.mark.parametrize("count", [1, 2])

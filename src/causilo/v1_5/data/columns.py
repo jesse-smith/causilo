@@ -9,6 +9,8 @@ from itertools import groupby
 
 import numpy as np
 
+from ...v1_0.data.frequency import round_counts
+
 _PREFIX_ROWS = 8
 _SUFFIX_BLOCK_ROWS = 1024
 
@@ -19,6 +21,11 @@ def _column_keys(values: np.ndarray) -> np.ndarray:
     keys[np.isnan(keys)] = np.nan
     keys[keys == 0] = 0.0
     return keys
+
+
+def _keep_constants(effective_rows: float) -> bool:
+    # Fractions of one observation can sum to just over one.
+    return round_counts(effective_rows) <= 1
 
 
 def _varies(column: np.ndarray) -> bool:
@@ -51,24 +58,25 @@ class CanonicalColumns:
     ties: tuple[tuple[int, int], ...]
 
     @classmethod
-    def fit(cls, table: np.ndarray, *, effective_rows: int) -> CanonicalColumns:
+    def fit(cls, table: np.ndarray, *, effective_rows: float) -> CanonicalColumns:
         """Select varying columns and order them by the first differing value's bytes.
 
-        A single effective observation retains all columns. Column order and
+        At most one effective observation retains all columns. Column order and
         duplicate groups are invariant to explicit row repetition.
         """
-        if effective_rows == 1:
+        if _keep_constants(effective_rows):
             retained = list(range(table.shape[1]))
         else:
             retained = [index for index, column in enumerate(table.T) if _varies(column)]
         return cls._from_groups(_ordered_groups(table, retained) if retained else ())
 
     @classmethod
-    def fit_streamed(cls, columns, read_column) -> CanonicalColumns:
+    def fit_streamed(cls, columns, read_column, *, effective_rows: float) -> CanonicalColumns:
         """Find the exact full-context order without materializing the encoded table."""
+        keep_constants = _keep_constants(effective_rows)
         buckets = defaultdict(list)
         for index, column in columns:
-            if _varies(column):
+            if keep_constants or _varies(column):
                 prefix = _column_keys(column[:_PREFIX_ROWS].copy()).tobytes()
                 buckets[prefix].append(index)
 

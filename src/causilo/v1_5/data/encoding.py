@@ -112,7 +112,8 @@ def fit_sampling_columns(table, sample_count) -> tuple[InputLayout, CanonicalCol
             return encode_category(count_columns[index])[:, 1]
         return encode_number(index - len(count_columns))
 
-    columns = CanonicalColumns.fit_streamed(encoded_columns(), read_column)
+    effective_rows = len(table) if sample_count is None else sample_count.sum()
+    columns = CanonicalColumns.fit_streamed(encoded_columns(), read_column, effective_rows=effective_rows)
     return replace(layout, count_columns=tuple(count_columns)), columns
 
 

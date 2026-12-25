@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OrdinalEncoder
 
+from ...v1_0.data.frequency import round_counts
+
 _COUNT_FEATURE_THRESHOLD = 50
 
 
@@ -158,10 +160,10 @@ class CategoricalEncoder:
             if sample_count is None:
                 counts = np.bincount(categories)
             else:
-                counts = np.zeros(n_categories, dtype=np.int64)
+                counts = np.zeros(n_categories, dtype=sample_count.dtype)
                 np.add.at(counts, categories, sample_count[observed])
             if count_columns is not None or np.count_nonzero(counts) > _COUNT_FEATURE_THRESHOLD:
-                log_counts[index] = np.log1p(counts)
+                log_counts[index] = np.log1p(round_counts(counts))
         encoder = cls(ordinal, log_counts, tuple(numeric_levels))
         return encoder, encoder._append_counts(codes)
 

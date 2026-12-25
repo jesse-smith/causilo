@@ -175,3 +175,9 @@ def test_ecdf_midrank_handles_empty_context_and_nonfinite_values(context_rows, w
     expected = expected.masked_fill((denominator == 0) | ~query.isfinite(), float("nan"))
     actual = ecdf_ranks(query, context)
     torch.testing.assert_close(actual, expected, atol=0, rtol=0, equal_nan=True)
+
+
+def test_ecdf_ranks_do_not_shrink_when_the_observed_count_is_below_one():
+    context = fit_weighted_ecdf(torch.tensor([[2.], [float("nan")]]), torch.tensor([0.3, 1]))
+    actual = ecdf_ranks(torch.tensor([[1.], [2.], [3.]]), context)
+    torch.testing.assert_close(actual, torch.tensor([[0.], [0.5], [1.]]))

@@ -1,4 +1,4 @@
-"""Statistics for integer row multiplicities, without materializing repeated rows."""
+"""Statistics for row counts, without materializing repeated rows."""
 
 import math
 
@@ -20,6 +20,22 @@ def validate_frequencies(sample_count, rows):
     if not 0 < sum(map(int, weights)) <= 2**53:
         raise ValueError("Total sample_count must be between 1 and 2**53")
     return weights.astype(np.int64, copy=True)
+
+
+def round_counts(counts):
+    """Keep 22 significant bits, so equal totals stay tied when split into fractions.
+
+    Float32 fractions cannot resolve finer differences, which are treated as error.
+    Large totals still keep eighths, so whole counts are always exact.
+    """
+    counts = np.asarray(counts, dtype=np.float64)
+    shift = np.maximum(22 - np.frexp(counts)[1], 3)
+    return np.ldexp(np.round(np.ldexp(counts, shift)), -shift)
+
+
+def degrees_of_freedom(total):
+    """Return n - 1 for whole counts, without vanishing as fractional totals approach one."""
+    return max(total - 1, min(total, 1))
 
 
 def weighted_mean_var(values, weights):
@@ -46,18 +62,18 @@ def weighted_outlier_bounds(values, weights):
     for index, column in enumerate(values.T):
         observed = ~np.isnan(column)
         column, frequency = column[observed], weights[observed]
-        total = int(frequency.sum())
+        total = frequency.sum()
         if not total:
             continue
         correction = int(total > 1)
         mean = np.average(column, weights=frequency)
-        variance = np.dot(frequency, (column - mean) ** 2) / (total - correction)
+        variance = np.dot(frequency, (column - mean) ** 2) / degrees_of_freedom(total)
         preliminary = max(math.sqrt(variance), 1e-6)
         central = np.abs(column - mean) <= 4 * preliminary
         selected, frequency = column[central], frequency[central]
-        total = int(frequency.sum())
+        total = frequency.sum()
         center = np.average(selected, weights=frequency) if total else 0.0
-        variance = np.dot(frequency, (selected - center) ** 2) / (total - correction) if total > correction else 1.0
+        variance = np.dot(frequency, (selected - center) ** 2) / degrees_of_freedom(total) if total > correction else 1.0
         spread = max(math.sqrt(variance), 1e-6)
         lower[index], upper[index] = center - 4 * spread, center + 4 * spread
     return lower, upper

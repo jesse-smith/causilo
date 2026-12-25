@@ -101,6 +101,9 @@ class EnsembleRunner:
         self._prediction_lock = PredictionLock() if prediction_lock is None else prediction_lock
         self._length_gains = {}
         self._stream = None
+        if frequencies is not None and frequencies.dtype.kind == "f":
+            # MPS does not support float64, and ranks are computed in float32.
+            frequencies = frequencies.astype(np.float32)
         self.weights = (
             FrequencyWeights.prepare(torch.as_tensor(frequencies, device=device)) if frequencies is not None else None
         )

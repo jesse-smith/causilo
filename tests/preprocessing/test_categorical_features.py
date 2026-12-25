@@ -7,6 +7,15 @@ from causilo.v1_5.data.columns import CanonicalColumns
 from causilo.v1_5.data.encoding import FeatureEncoder
 
 
+def test_fractional_category_counts_tie_only_within_float32_precision():
+    table = np.array(["a"] * 7 + ["b", "c", "d", "e"])[:, None]
+    counts = np.array([1 / 7] * 7 + [1, 10000, 10000.0005, 10000.01])
+    encoder, _ = CategoricalEncoder.fit(table, counts, count_columns=[0])
+    split, one, large, within, above = encoder.log_counts[0]
+    assert split == one
+    assert large == within < above
+
+
 def test_weighted_dictionary_categories_match_raw_fit():
     names = [f"c{i:02d}" for i in range(55)]
     labels = [*names, *names, None, names[0]]
