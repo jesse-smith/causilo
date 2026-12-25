@@ -26,9 +26,11 @@ def round_counts(counts):
     """Keep 22 significant bits, so equal totals stay tied when split into fractions.
 
     Float32 fractions cannot resolve finer differences, which are treated as error.
+    Large totals still keep eighths, so whole counts are always exact.
     """
-    mantissa, exponent = np.frexp(np.asarray(counts, dtype=np.float64))
-    return np.ldexp(np.round(np.ldexp(mantissa, 22)), exponent - 22)
+    counts = np.asarray(counts, dtype=np.float64)
+    shift = np.maximum(22 - np.frexp(counts)[1], 3)
+    return np.ldexp(np.round(np.ldexp(counts, shift)), -shift)
 
 
 def degrees_of_freedom(total):

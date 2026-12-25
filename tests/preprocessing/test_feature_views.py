@@ -212,6 +212,17 @@ def test_split_shares_preserve_zero_mean_tie(copies, dtype):
     assert processor.blocks[0].rank_normalizer.fill[0] == 0
 
 
+@pytest.mark.parametrize(("counts", "copies"), [
+    (np.array([3, 1, 1, 1]) * (2**22 + 1), 2),
+    (np.array([7.5, 2.5, 2.5, 2.5]), 9),
+])
+def test_split_counts_preserve_missing_mean_tie(counts, copies):
+    table = np.array([0., 0.25, 1., np.nan])[:, None]
+    whole, _ = FeatureViews.fit_transform(table, counts)
+    split, _ = FeatureViews.fit_transform(table.repeat(copies, axis=0), (counts / copies).repeat(copies))
+    np.testing.assert_allclose(split.transform(table)[2], whole.transform(table)[2], atol=3e-5)
+
+
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize(("zeros", "ones", "count"), [(14, 3, 0.2), (64, 13, 0.04)])
 def test_fractional_total_at_a_quartile_edge_preserves_zero_interquartile_range(zeros, ones, count, dtype):

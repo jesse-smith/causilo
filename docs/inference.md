@@ -336,4 +336,6 @@ Counts must be finite and nonnegative, one per input row, with a positive sum no
 larger than `2**53`. Causilo 1.0 requires integers. Integer-valued floats are
 accepted. Zero-count rows are skipped when fitting. Both versions store one row per
 supplied observation with a positive count. Results can differ from explicit
-repetition because of floating-point rounding. Saved estimators retain their row counts.
+repetition because of floating-point rounding, and fractional totals within about one
+part in four million of each other can be treated as equal. Saved estimators retain
+their row counts.
