@@ -25,7 +25,7 @@ def _column_keys(values: np.ndarray) -> np.ndarray:
 
 def _keep_constants(effective_rows: float) -> bool:
     # Fractions of one observation can sum to just over one.
-    return round_counts(np.float64(effective_rows)) <= 1
+    return round_counts(effective_rows) <= 1
 
 
 def _varies(column: np.ndarray) -> bool:

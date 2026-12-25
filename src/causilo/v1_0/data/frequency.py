@@ -1,4 +1,4 @@
-"""Statistics for integer row multiplicities, without materializing repeated rows."""
+"""Statistics for row counts, without materializing repeated rows."""
 
 import math
 
@@ -23,12 +23,17 @@ def validate_frequencies(sample_count, rows):
 
 
 def round_counts(counts):
-    """Round error out of sums of fractions, so equal float32 or float64 totals stay tied.
+    """Keep 22 significant bits, so equal totals stay tied when split into fractions.
 
-    Keeps 22 significant bits, or eighths where those are finer, so whole counts are exact.
+    Float32 fractions cannot resolve finer differences, which are treated as error.
     """
-    shift = np.maximum(22 - np.frexp(counts)[1], 3)
-    return np.ldexp(np.round(np.ldexp(counts, shift)), -shift)
+    mantissa, exponent = np.frexp(np.asarray(counts, dtype=np.float64))
+    return np.ldexp(np.round(np.ldexp(mantissa, 22)), exponent - 22)
+
+
+def degrees_of_freedom(total):
+    """Return n - 1 for whole counts, without vanishing as fractional totals approach one."""
+    return max(total - 1, min(total, 1))
 
 
 def weighted_mean_var(values, weights):
@@ -60,13 +65,13 @@ def weighted_outlier_bounds(values, weights):
             continue
         correction = int(total > 1)
         mean = np.average(column, weights=frequency)
-        variance = np.dot(frequency, (column - mean) ** 2) / max(total - correction, 1)
+        variance = np.dot(frequency, (column - mean) ** 2) / degrees_of_freedom(total)
         preliminary = max(math.sqrt(variance), 1e-6)
         central = np.abs(column - mean) <= 4 * preliminary
         selected, frequency = column[central], frequency[central]
         total = frequency.sum()
         center = np.average(selected, weights=frequency) if total else 0.0
-        variance = np.dot(frequency, (selected - center) ** 2) / max(total - correction, 1) if total > correction else 1.0
+        variance = np.dot(frequency, (selected - center) ** 2) / degrees_of_freedom(total) if total > correction else 1.0
         spread = max(math.sqrt(variance), 1e-6)
         lower[index], upper[index] = center - 4 * spread, center + 4 * spread
     return lower, upper

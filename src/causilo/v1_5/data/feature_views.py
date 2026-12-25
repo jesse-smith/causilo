@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...v1_0.data.frequency import round_counts
 from ...v1_0.data.normalization import Normalizer as RankNormalizer
 from .frequency import validate_frequencies, weighted_outlier_bounds
 from .normalization import _fit_standardization, _standardize, outlier_bounds
@@ -34,9 +33,12 @@ def _quartiles(values, cumulative):
         # Linear interpolation averages the sorted observations over one unit of
         # count. Fractions can put several rows in that unit, so weight each by its
         # share of it. Whole counts would give the interpolation below.
-        # Rounding keeps error in the totals from reaching past the unit's edges.
-        start, stop = round_counts(np.maximum(ranks, 0))[:, None], round_counts(ranks + 1)[:, None]
-        mass = np.diff(np.clip(round_counts(cumulative), start, stop), prepend=start)
+        # Snap the unit's edges to a value's edge when only rounding error separates them.
+        edges = np.stack([np.maximum(ranks, 0), ranks + 1])[..., None]
+        nearest = cumulative[np.abs(cumulative - edges).argmin(axis=-1)][..., None]
+        tolerance = min(cumulative[-1] * 2**-22, 0.125)
+        start, stop = np.where(np.abs(nearest - edges) <= tolerance, nearest, edges)
+        mass = np.diff(np.clip(cumulative, start, stop), prepend=start)
         return mass @ values / mass.sum(axis=1)
     lower_rank = ranks.astype(np.int64)
     upper_rank = np.minimum(lower_rank + 1, cumulative[-1] - 1)

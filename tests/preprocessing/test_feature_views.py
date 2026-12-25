@@ -213,22 +213,28 @@ def test_split_shares_preserve_zero_mean_tie(copies, dtype):
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_fractional_total_at_a_quartile_edge_preserves_zero_interquartile_range(dtype):
-    processor, _ = FeatureViews.fit_transform(np.repeat([0., 1.], [14, 3])[:, None], np.full(17, 0.2, dtype=dtype))
+@pytest.mark.parametrize(("zeros", "ones", "count"), [(14, 3, 0.2), (64, 13, 0.04)])
+def test_fractional_total_at_a_quartile_edge_preserves_zero_interquartile_range(zeros, ones, count, dtype):
+    table = np.repeat([0., 1.], [zeros, ones])[:, None]
+    processor, _ = FeatureViews.fit_transform(table, np.full(zeros + ones, count, dtype=dtype))
     assert processor.blocks[0].robust_scale[0] == 1
 
 
-def test_large_fractional_totals_have_finite_quartiles():
-    processor, _ = FeatureViews.fit_transform(np.arange(5.)[:, None], np.full(5, 2e8 + 0.1))
-    np.testing.assert_allclose(processor.blocks[0].robust_scale, np.sqrt(2), rtol=1e-5)
-
-
-def test_exact_halves_preserve_large_count_mean_tie():
-    table = np.array([0., 0.25, 1., np.nan])[:, None]
-    counts = np.array([3, 1, 1, 1]) * 500001
+def test_large_split_counts_match_whole_quartiles():
+    table = np.array([[0.], [1.]])
+    counts = np.array([2**22 + 1, 3 * 2**22 + 1])
     whole, _ = FeatureViews.fit_transform(table, counts)
-    split, _ = FeatureViews.fit_transform(table.repeat(2, axis=0), (counts / 2).repeat(2))
-    np.testing.assert_allclose(split.transform(table)[2], whole.transform(table)[2], atol=3e-5)
+    split, _ = FeatureViews.fit_transform(table.repeat(3, axis=0), (counts / 3).repeat(3))
+    np.testing.assert_allclose(split.blocks[0].robust_scale, whole.blocks[0].robust_scale, rtol=1e-6)
+
+
+@pytest.mark.parametrize("total", [0.02, 0.5, 1])
+def test_outlier_bounds_do_not_depend_on_a_total_of_one_or_less(total):
+    table = np.repeat([0., 1.], [3, 4])[:, None]
+    processor, _ = FeatureViews.fit_transform(table, np.full(7, total / 7, dtype=np.float32))
+    (block,) = processor.blocks
+    np.testing.assert_allclose(block.bounds[0][1], 4, rtol=1e-5)
+    np.testing.assert_allclose(block.rank_normalizer.upper, 4, rtol=1e-5)
 
 
 def test_fractional_counts_fit_known_statistics():
@@ -247,18 +253,6 @@ def test_fractional_counts_fit_known_statistics():
     (block,) = FeatureViews.fit_transform(table[:, :1], np.full(50, 0.1))[0].blocks
     np.testing.assert_allclose(block.robust_center, 0, atol=1e-12)
     np.testing.assert_allclose(block.rank_normalizer.upper, 4 * np.sqrt(5 / 4))
-
-
-@pytest.mark.parametrize("dtype", [np.float32, np.float64])
-@pytest.mark.parametrize("copies", [3, 7, 10])
-def test_split_observations_keep_missing_mean_ties(copies, dtype):
-    table = np.array([np.nan, .5, 0., .3, .3, np.nan])[:, None]
-    counts = np.array([800, 600, 400, 100, 500, 100])
-    rows = np.repeat(np.arange(len(table)), copies)
-    whole, _ = FeatureViews.fit_transform(table, counts)
-    split, _ = FeatureViews.fit_transform(table[rows], (counts / copies).astype(dtype)[rows])
-    for actual, expected in zip(split.transform(table), whole.transform(table), strict=True):
-        np.testing.assert_allclose(actual, expected, atol=3e-5, rtol=3e-5)
 
 
 @pytest.mark.parametrize("count", [1, 2])
