@@ -186,7 +186,7 @@ def test_rank_fit_reuses_transformed_training_rows(monkeypatch, retain):
     assert processor.transform(table)[2].tobytes() == expected.tobytes()
 
 
-@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 1.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
+@pytest.mark.parametrize("counts", [[0, 0], [2**53, 1], [2**53, 0.5], [1e-50, 1], [-0.5, 1], [1, np.nan]])
 def test_direct_view_fit_rejects_invalid_counts(counts):
     with pytest.raises(ValueError, match="sample_count"):
         FeatureViews.fit_transform([[0], [1]], counts)
@@ -217,7 +217,7 @@ def test_large_counts_keep_an_exact_missing_mean(scale):
     assert processor.blocks[0].rank_normalizer.fill[0] == 0.25
 
 
-@pytest.mark.parametrize("total", [0.5, 1])
+@pytest.mark.parametrize("total", [0.02, 0.5, 1])
 def test_outlier_bounds_do_not_depend_on_a_total_of_one_or_less(total):
     table = np.repeat([0., 1.], [3, 4])[:, None]
     processor, _ = FeatureViews.fit_transform(table, np.full(7, total / 7, dtype=np.float32))

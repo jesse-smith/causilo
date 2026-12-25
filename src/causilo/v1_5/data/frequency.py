@@ -17,8 +17,12 @@ def validate_frequencies(sample_count, rows):
     whole = (weights == np.floor(weights)).all()
     # Float64 preprocessing must be able to represent a whole total exactly. Check
     # before casting so unsigned integers and large floats cannot wrap around.
-    total = sum(map(int, weights)) if whole else weights.sum(dtype=np.float64)
-    if not 0 < total <= 2**53:
+    # Fractions are summed with the limit so that rounding cannot hide an excess.
+    if whole:
+        excess = sum(map(int, weights)) - 2**53
+    else:
+        excess = math.fsum([-2**53, *np.minimum(weights, np.float64(2**54))])
+    if not weights.any() or excess > 0:
         raise ValueError("Total sample_count must be positive and at most 2**53")
     if (weights.astype(np.float32) == 0)[weights > 0].any():
         raise ValueError("Positive sample_count values must not round to zero in float32")
