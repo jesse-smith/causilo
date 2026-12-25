@@ -9,6 +9,8 @@ from itertools import groupby
 
 import numpy as np
 
+from ...v1_0.data.frequency import round_counts
+
 _PREFIX_ROWS = 8
 _SUFFIX_BLOCK_ROWS = 1024
 
@@ -22,8 +24,8 @@ def _column_keys(values: np.ndarray) -> np.ndarray:
 
 
 def _keep_constants(effective_rows: float) -> bool:
-    # Float32 shares of one observation can sum to just over one in float64.
-    return np.float32(effective_rows) <= 1
+    # Fractions of one observation can sum to just over one.
+    return round_counts(np.float64(effective_rows)) <= 1
 
 
 def _varies(column: np.ndarray) -> bool:

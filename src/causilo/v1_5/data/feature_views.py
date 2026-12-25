@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...v1_0.data.frequency import grouped_frequencies
+from ...v1_0.data.frequency import round_counts
 from ...v1_0.data.normalization import Normalizer as RankNormalizer
 from .frequency import validate_frequencies, weighted_outlier_bounds
 from .normalization import _fit_standardization, _standardize, outlier_bounds
@@ -22,18 +22,21 @@ def _distinct_counts(column, weights):
     values = column[finite]
     if weights is None or not len(values):
         return np.unique(values, return_counts=True)
-    values, inverse = np.unique(values, return_inverse=True)
-    counts = grouped_frequencies(inverse, weights[finite], len(values))
-    return values, counts.astype(np.int64) if weights.dtype.kind == "i" else counts
+    order = np.argsort(values)
+    values = values[order]
+    start = np.r_[0, np.flatnonzero(values[:-1] != values[1:]) + 1]
+    return values[start], np.add.reduceat(weights[finite][order], start)
 
 
 def _quartiles(values, cumulative):
     ranks = (cumulative[-1] - 1) * np.array([0.25, 0.5, 0.75])
     if cumulative.dtype.kind == "f":
-        # One unit of count can span several rows, so average over its full width.
-        # Whole counts would give the interpolation below.
-        start = np.maximum(ranks, 0)[:, None]
-        mass = np.diff(np.clip(cumulative, start, ranks[:, None] + 1), prepend=start)
+        # Linear interpolation averages the sorted observations over one unit of
+        # count. Fractions can put several rows in that unit, so weight each by its
+        # share of it. Whole counts would give the interpolation below.
+        # Rounding keeps error in the totals from reaching past the unit's edges.
+        start, stop = round_counts(np.maximum(ranks, 0))[:, None], round_counts(ranks + 1)[:, None]
+        mass = np.diff(np.clip(round_counts(cumulative), start, stop), prepend=start)
         return mass @ values / mass.sum(axis=1)
     lower_rank = ranks.astype(np.int64)
     upper_rank = np.minimum(lower_rank + 1, cumulative[-1] - 1)
@@ -104,14 +107,11 @@ class _FittedBlock:
         if selected_view == 2:
             return cls(None, None, (), None, None, rank_normalizer, ())
 
-        original_weights = weights
-        if weights is not None and weights.dtype == np.float32:
-            weights = weights.astype(np.float64)
         center, scale, offsets, scaled = _fit_standardization(table, weights)
         bounds = [_fit_bounds(scaled, weights, outputs[0]) if selected_view in (None, 0) else None]
         robust_center = robust_scale = None
         if len(outputs) > 1:
-            robust_center, robust_scale = _fit_robust(scaled, original_weights)
+            robust_center, robust_scale = _fit_robust(scaled, weights)
             bounds.append(_fit_bounds(_robust(scaled, robust_center, robust_scale), weights, outputs[1]))
         return cls(center, scale, offsets, robust_center, robust_scale, rank_normalizer, tuple(bounds))
 

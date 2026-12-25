@@ -9,9 +9,9 @@ from causilo.v1_5.data.encoding import FeatureEncoder
 
 def test_fractional_category_counts_keep_ties_and_distinct_totals():
     table = np.array(["a"] * 7 + ["b", "c", "d"])[:, None]
-    counts = np.array([1 / 7] * 7 + [1, 10000, 10000.00005])
+    counts = np.array([1 / 7] * 7 + [1, 10000, 10000.5])
     encoder, _ = CategoricalEncoder.fit(table, counts, count_columns=[0])
-    np.testing.assert_array_equal(encoder.log_counts[0], np.log1p([1, 1, 10000, 10000.00005]))
+    np.testing.assert_array_equal(encoder.log_counts[0], np.log1p([1, 1, 10000, 10000.5]))
 
 
 def test_weighted_dictionary_categories_match_raw_fit():

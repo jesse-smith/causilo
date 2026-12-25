@@ -22,20 +22,13 @@ def validate_frequencies(sample_count, rows):
     return weights.astype(np.int64, copy=True)
 
 
-def grouped_frequencies(groups, weights, size):
-    """Sum split rows once at the input precision so equal counts stay tied."""
-    totals = np.bincount(groups, weights=weights, minlength=size)
-    if weights.dtype == np.float32:
-        return totals.astype(np.float32).astype(np.float64)
-    if weights.dtype == np.float64:
-        # Only repeated groups need compensated summation.
-        sizes = np.bincount(groups, minlength=size)
-        if (sizes > 1).any():
-            ordered = weights[np.argsort(groups)]
-            ends = sizes.cumsum()
-            for i in np.flatnonzero(sizes > 1):
-                totals[i] = math.fsum(ordered[ends[i] - sizes[i]:ends[i]])
-    return totals
+def round_counts(counts):
+    """Round error out of sums of fractions, so equal float32 or float64 totals stay tied.
+
+    Keeps 22 significant bits, or eighths where those are finer, so whole counts are exact.
+    """
+    shift = np.maximum(22 - np.frexp(counts)[1], 3)
+    return np.ldexp(np.round(np.ldexp(counts, shift)), -shift)
 
 
 def weighted_mean_var(values, weights):

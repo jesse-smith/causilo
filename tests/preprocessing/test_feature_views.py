@@ -192,23 +192,35 @@ def test_direct_view_fit_rejects_invalid_counts(counts):
         FeatureViews.fit_transform([[0], [1]], counts)
 
 
-@pytest.mark.parametrize("count", [1, 1024])
-def test_split_thirds_preserve_zero_interquartile_range(count):
+@pytest.mark.parametrize(("count", "copies"), [(1, 3), (1024, 3), (3, 21)])
+def test_split_shares_preserve_zero_interquartile_range(count, copies):
     table = np.array([[0.], [1.]])
     whole, _ = FeatureViews.fit_transform(table, [3 * count + 1, count])
-    counts = np.array([3 * count + 1] + [count / 3] * 3, dtype=np.float32)
-    split, _ = FeatureViews.fit_transform(table[[0, 1, 1, 1]], counts)
+    counts = np.array([3 * count + 1] + [count / copies] * copies, dtype=np.float32)
+    split, _ = FeatureViews.fit_transform(table[[0] + [1] * copies], counts)
     query = np.array([[0.1], [0.5], [1.]])
     np.testing.assert_allclose(split.transform(query)[1], whole.transform(query)[1], atol=3e-5)
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-def test_split_sevenths_preserve_zero_mean_tie(dtype):
+@pytest.mark.parametrize("copies", [7, 21, 47])
+def test_split_shares_preserve_zero_mean_tie(copies, dtype):
     table = np.array([-1., 0., 1., np.nan])[:, None]
-    rows = [0, 1] + [2] * 7 + [3]
-    counts = np.array([1, 1] + [1 / 7] * 7 + [1], dtype=dtype)
+    rows = [0, 1] + [2] * copies + [3]
+    counts = np.array([6, 5] + [6 / copies] * copies + [5], dtype=dtype)
     processor, _ = FeatureViews.fit_transform(table[rows], counts)
     assert processor.blocks[0].rank_normalizer.fill[0] == 0
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_fractional_total_at_a_quartile_edge_preserves_zero_interquartile_range(dtype):
+    processor, _ = FeatureViews.fit_transform(np.repeat([0., 1.], [14, 3])[:, None], np.full(17, 0.2, dtype=dtype))
+    assert processor.blocks[0].robust_scale[0] == 1
+
+
+def test_large_fractional_totals_have_finite_quartiles():
+    processor, _ = FeatureViews.fit_transform(np.arange(5.)[:, None], np.full(5, 2e8 + 0.1))
+    np.testing.assert_allclose(processor.blocks[0].robust_scale, np.sqrt(2), rtol=1e-5)
 
 
 def test_exact_halves_preserve_large_count_mean_tie():
@@ -220,7 +232,7 @@ def test_exact_halves_preserve_large_count_mean_tie():
 
 
 def test_fractional_counts_fit_known_statistics():
-    # Ten rows share each of five observations, and the last two columns are mostly missing.
+    # The counts sum to about five, and the last two columns are mostly missing.
     table = np.full((50, 3), np.nan)
     table[:, 0] = np.arange(50)
     table[:2, 1] = [1, 3]

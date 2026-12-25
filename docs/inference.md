@@ -39,9 +39,7 @@ keeps every observed class, so the cap must be at least the number of classes.
 Many-class ECOC code rows share one sampled context. All predictions reuse
 the rows selected during fit. When `sample_count` is supplied, only positive-count
 rows are eligible and each selected row keeps its original count. Rows are drawn
-uniformly regardless of their counts, so a sample can keep only part of a group of
-related rows.
-The cap has no effect on Causilo 1.0.
+uniformly regardless of their counts. The cap has no effect on Causilo 1.0.
 
 ## Input columns
 
@@ -335,7 +333,7 @@ The sum of the counts is the number of observations the context represents, so s
 every count changes the effective context size.
 
 Counts must be finite and nonnegative, one per input row, with a positive sum no
-larger than `2**53`. Causilo 1.0 requires integer values. Zero-count rows
-are skipped when fitting. Both versions store one row per supplied observation
-with a positive count. Results can differ from explicit repetition because of
+larger than `2**53`. Causilo 1.0 requires integers. Integer-valued floats are
+accepted. Zero-count rows are skipped when fitting. Both versions store one row per
+supplied observation with a positive count. Results can differ from explicit repetition because of
 floating-point rounding. Saved estimators retain their row counts.
